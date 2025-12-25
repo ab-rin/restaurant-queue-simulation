@@ -1,0 +1,10 @@
+# Core scientific computing
+numpy>=1.21.0
+
+# Data visualization
+matplotlib>=3.5.0
+
+# Jupyter notebook support (optional, for running notebooks)
+jupyter>=1.0.0
+ipykernel>=6.0.0
+

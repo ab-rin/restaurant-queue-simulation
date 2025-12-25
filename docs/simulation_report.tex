@@ -1,0 +1,268 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{subcaption}
+\usepackage[
+  colorlinks=true,
+  linkcolor=black,
+  citecolor=black,
+  urlcolor=black
+]{hyperref}
+
+\usepackage{enumitem}
+\usepackage{xcolor}
+
+% Personal Information
+\title{\textbf{Optimization of a Multi-Product Restaurant Queueing System:\\ A Comprehensive Stochastic Simulation Study}}
+\author{Rinat Amankos, Sanzhar Turganbek, Baiseiit Yessenbay\\ IE232 OR: Stochastic Models, Mini-project}
+
+
+\begin{document}
+
+\maketitle
+
+\section{System Description}
+
+We consider a restaurant that serves three distinct meal types (Type 1, Type 2, Type 3) to customers arriving stochastically (Poisson) throughout the day. The system is characterized by the following real-world constraints:
+
+\begin{itemize}
+    \item \textbf{Stochastic Demand:} Customer arrivals are random, and their meal preferences are probabilistic.
+    \item \textbf{Production Constraints:} Meals are prepared by cooks who work in parallel. Each meal type has dedicated kitchen lines (parallel servers).
+    \item \textbf{Inventory \& Perishability:} Meals can be pre-cooked and stored, allowing for ``instant service.'' However, food stays fresh only for a fixed window ($T_{\text{fresh}}$), after which it creates customer dissatisfaction.
+    \item \textbf{Customer Psychology:} Customers have finite patience. If the total wait time exceeds their patience threshold, they leave unsatisfied. Furthermore, the kitchen has a non-zero error rate, occasionally serving the wrong order.
+    \item \textbf{Financial Trade-offs:} Profitability is not solely about revenue. We account for labor costs (including skill premiums for faster cooks), inventory holding costs (capital tied up in stock), and capacity costs (facility rent for larger kitchens).
+\end{itemize}
+
+\section{Mathematical Model}
+
+We model the restaurant operations using a Discrete Event Simulation approach. The state of the system evolves at discrete points in time (customer arrivals, cooking completions).
+
+\subsection{Variables and Parameters}
+
+\textbf{System Parameters:}
+\begin{itemize}
+    \item $T_{\text{sim}} = 600$: Simulation duration (minutes).
+    \item $\lambda$: Customer arrival rate (customers/min). Can vary by scenario (e.g., $\lambda=1.0$ for Breakfast, $\lambda=3.0$ for Lunch).
+    \item $p_i$: Probability of a customer choosing Meal Type $i$, where $\sum p_i = 1$. ($p_1=0.7$, $p_2 = 0.21$, $p_3 = 0.09$).
+    \item $\mu^{-1}$: Preparation time per meal (minutes). Note: This defines the Labor cost, where Wage $\propto 1/\mu^{-1}$.
+    \item $c_i$: Number of cooks (servers) for Meal Type $i$.
+    \item $K_i$: Maximum inventory capacity for Meal Type $i$.
+    \item $T_{\text{fresh}} = 60.0$: Freshness window (minutes).
+    \item $St_j^{(0)}$: Initial Stock Level for meal type $j \in \{1, 2, 3\}, t=0$.
+    \item $\epsilon = 0.05$: Kitchen error rate (wrong order).
+\end{itemize}
+
+\textbf{Customer Variables ($j$-th customer):}
+\begin{itemize}
+    \item $A_j$: Arrival time.
+    \item $M_j \in \{1, 2, 3\}$: Desired meal type.
+    \item $P_j \sim \mathcal{N}(\mu_{\text{pat}}, \sigma_{\text{pat}}^2)$: Patience threshold (min), where $\mu_{\text{pat}}=8.0, \sigma_{\text{pat}}=3.0$.
+    \item $W_j$: Actual wait time.
+    \item $S_j \in \{0, 1\}$: Satisfaction status. 
+\end{itemize}
+
+\begin{equation}
+    S_j = \mathbb{I}\{(W_j < P_j) \land (\text{Order Correct}) \land (\text{Food Fresh})\}
+\end{equation}
+
+\subsection{Queueing Dynamics}
+
+The system behaves as a variation of a multi-server queue ($M/D/c$) with inventory.
+For a specific meal type with $c$ cooks and service rate $\mu$ (where $\text{rate} = 1/\text{prep\_time}$):
+
+\begin{equation}
+    \rho = \frac{\lambda \cdot p_i}{c \cdot \mu}
+\end{equation}
+
+Stability requires $\rho < 1$. If $\rho \geq 1$, the queue grows infinitely.
+
+\textbf{Service Logic:}
+When a customer requests a meal at time $t$:
+\begin{enumerate}
+    \item \textbf{Check Inventory:} If Stock $> 0$, the customer is served immediately ($W_j = 0$). Stock is decremented (FIFO).
+    \item \textbf{Make-to-Order:} If Stock $= 0$, the request enters the production queue. The completion time depends on the earliest available cook.
+\end{enumerate}
+
+\subsection{Utility Function}
+
+The objective is to maximize a weighted Utility Score ($U$) normalized to a 0-100 scale:
+
+\begin{equation}
+    U = w_1 \cdot S_{\pi} + w_2 \cdot S_{\text{sat}} + w_3 \cdot S_{\text{wait}} + w_4 \cdot S_{\text{fresh}}
+\end{equation}
+
+Where:
+\begin{itemize}
+    \item $w_1=0.4, w_2=0.35, w_3=0.15, w_4=0.10$ are weights favoring profit and customer satisfaction.
+    \item $S_{\pi}$: Normalized Net Profit score.
+    \item $S_{\text{sat}}$: Customer Satisfaction Rate (\%).
+    \item $S_{\text{wait}}$: Score derived from average wait time (penalizes high $W$).
+    \item $S_{\text{fresh}}$: Score penalizing the rate of stale food served.
+\end{itemize}
+
+\textbf{Net Profit ($\pi$)} is defined as:
+\begin{equation}
+    \pi = \sum_{\text{sales}} (\text{Price}) - \sum_{\text{produced}} (\text{PrepCost}) - (\text{LaborCost}) - (\text{InvCost}) - (\text{CapCost})
+\end{equation}
+Crucially, Labor Cost includes a skill premium: $\text{Wage} \propto \frac{1}{\text{PrepTime}}$.
+
+\section{Simulation Results and Analysis ($\lambda = 2.0$)}
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lll}
+\toprule
+\textbf{Parameter} & \textbf{Symbol} & \textbf{Search Space (Values Tested)} \\
+\midrule
+Cooks (Type 1) & $c_1$ & $\{2, 3, 4, 5, 6\}$ \\
+Cooks (Type 2) & $c_2$ & $\{1, 2, 3, 4\}$ \\
+Cooks (Type 3) & $c_3$ & $\{1, 2, 3\}$ \\
+Prep Time & $\tau_{\text{prep}}$ & $\{2.0, 3.0, 4.0, 5.0\}$ minutes \\
+Initial Stock (Type 1) & $S_1^{(0)}$ & $\{50, 100, 150\}$ \\
+Initial Stock (Type 2) & $S_2^{(0)}$ & $\{50, 100, 150\}$ \\
+Initial Stock (Type 3) & $S_3^{(0)}$ & $\{30, 60, 90\}$ \\
+\bottomrule
+\end{tabular}
+\caption{Grid search parameter ranges. 6480 runs. All other parameters (Capacity $K_j$, Freshness Window $T_{\text{fresh}}$) remained fixed.}
+\label{tab:grid_search}
+\end{table}
+
+\subsection{Optimal Configuration Identification}
+
+Table \ref{tab:top_results} presents the top 5 configurations ranked by Utility Score.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lcccccccc}
+\toprule
+\textbf{Config ID} & \textbf{Cooks} & \textbf{Prep} & \textbf{Stock} & \textbf{Sat (\%)} & \textbf{Wait} & \textbf{Profit (\$)} & \textbf{Utility} \\
+ & $(c_1, c_2, c_3)$ & ($\tau$) & $(St_1, St_2, St_3)$ & & (min) & & \\
+\midrule
+\textbf{Grid-1297} & \textbf{3, 1, 1} & \textbf{2.0} & \textbf{50, 50, 30} & \textbf{82.8} & \textbf{5.05} & \textbf{6111} & \textbf{77.84} \\
+Grid-4240 & 5, 2, 1 & 3.0 & 50, 50, 30 & 89.5 & 3.45 & 4433 & 77.30 \\
+Grid-2593 & 4, 1, 1 & 2.0 & 50, 50, 30 & 88.1 & 2.47 & 3653 & 75.71 \\
+Grid-1298 & 3, 1, 1 & 2.0 & 50, 50, 60 & 80.5 & 5.02 & 5709 & 75.46 \\
+Grid-1306 & 3, 1, 1 & 2.0 & 100, 50, 30 & 81.8 & 4.82 & 5308 & 75.26 \\
+\bottomrule
+\end{tabular}
+\caption{Performance comparison of top 5 configurations (Mean values).}
+\label{tab:top_results}
+\end{table}
+
+\textbf{Strategic Trade-off Analysis:}
+The simulation identifies a clear strategic divergence between the winner (\textbf{Grid-1297}) and the runner-up (\textbf{Grid-4240}):
+
+\begin{enumerate}
+    \item \textbf{The "Lean and Fast" Strategy (Grid-1297):} This configuration employs fewer cooks ($c_1=3$) but invests in high speed ($\tau_{\text{prep}}=2.0$ min). Despite higher hourly wages due to the skill premium, the reduced headcount results in significantly higher Net Profit (\$6,111).
+    \item \textbf{The "Brute Force" Strategy (Grid-4240):} This configuration uses slower cooks ($\tau=3.0$) but compensates with higher capacity ($c_1=5$). While this yields superior Satisfaction (89.5\%) and lower Wait Times (3.45 min), the massive payroll burden reduces profit to \$4,433, lowering the overall Utility.
+\end{enumerate}
+
+% PLACEHOLDER FOR FIGURE: UTILITY SCORES
+\begin{figure}[H]
+\centering
+ \includegraphics[width=0.8\textwidth]{utility.png}
+\caption{Utility Score decomposition. Note how Grid-1297 dominates on the Profit component while remaining competitive on Satisfaction.}
+\end{figure}
+
+\subsection{Performance Metrics Distribution}
+
+We validated the robustness of the optimal policy (Grid-1297) over 50 independent runs.
+
+\subsubsection{Wait Time and Satisfaction Stability}
+The optimal configuration operates with a mean wait time of $5.05 \pm 0.66$ minutes. This is comfortably below the customer patience threshold ($\mu_P = 12$ min), though higher than Grid-4240's $3.45$ min. The variance in satisfaction ($82.82 \pm 4.53\%$) indicates the system is sensitive to arrival bursts, as $c_1=3$ is a tight capacity for peak periods.
+
+% PLACEHOLDER FOR FIGURE: WAIT TIMES / SATISFACTION HISTOGRAMS
+\begin{figure}[H]
+    \centering
+    % First Figure: Satisfaction
+    \begin{subfigure}[b]{0.58\textwidth}
+        \centering
+        % Replace 'satisfaction.png' with your actual filename
+        \includegraphics[width=\textwidth]{Satisfaction rates.png}
+        \caption{Customer Satisfaction Rates}
+        \label{fig:satisfaction}
+    \end{subfigure}
+    \hfill % This \hfill pushes the images to the edges
+    % Second Figure: Wait Times
+    \begin{subfigure}[b]{0.38\textwidth}
+        \centering
+        % Replace 'waittime.png' with your actual filename
+        \includegraphics[width=\textwidth]{waittime.png}
+        \caption{Average Wait Times}
+        \label{fig:waittime}
+    \end{subfigure}
+    
+\caption{Distribution of Service Metrics.}
+    \label{fig:metrics_combined}
+\end{figure}
+
+
+\subsubsection{Financial Performance}
+Grid-1297 is the clear profit leader. By minimizing the number of active servers, it reduces idle time costs. Interestingly, Grid-1306 (which is identical to 1297 but with higher initial stock $St_1=100$) performs worse. The holding cost of the extra 50 units, combined with the risk of spoilage/staleness, outweighs the benefit of instant service in the first hour.
+
+% PLACEHOLDER FOR FIGURE: PROFIT COMPARISON
+\begin{figure}[H]
+\centering
+ \includegraphics[width=0.8\textwidth]{profit.png}
+
+\caption{Net Profit comparison. Grid-1297 outperforms high-capacity models by nearly \$1,700 over the simulation horizon.}
+\end{figure}
+
+\subsection{Pareto Frontier Analysis}
+Plotting Satisfaction against Profit reveals the efficiency frontier. Grid-1297 lies at the "knee" of the curve, representing the maximum profit achievable before satisfaction collapses. Grid-4240 represents a high-service/low-margin operational point.
+
+% PLACEHOLDER FOR FIGURE: PARETO FRONTIER
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{pareto.png}
+
+\caption{Pareto Frontier. Configurations in the top-right are dominant. The choice between Grid-1297 and Grid-4240 depends on the manager's valuation of profit vs 1\% satisfaction.}
+\end{figure}
+
+\section{Mathematical Analysis}
+
+\subsection{Queueing Theoretic Validation (Type 1 Line)}
+We analyze the stability of the Type 1 (Sandwich) line for the optimal config (Grid-1297).
+\begin{itemize}
+    \item Parameters: $\lambda_1 = 2.0 \times 0.7 = 1.4$ cust/min, $c_1 = 3$, $\tau_{\text{prep}} = 2.0$ min.
+    \item Service Rate per cook: $\mu = 1/2.0 = 0.5$ meals/min.
+    \item Traffic Intensity:
+    \begin{equation}
+    \rho_1 = \frac{\lambda_1}{c_1 \mu} = \frac{1.4}{3 \times 0.5} = \frac{1.4}{1.5} \approx 0.933
+    \end{equation}
+\end{itemize}
+\textbf{Insight:} The system operates at $\rho = 93.3\%$ utilization. This explains the 5-minute average wait time (which is high for a 2-minute service). In Queueing Theory, as $\rho \to 1$, wait times grow exponentially. Grid-1297 is highly efficient but vulnerable to stochastic variation. Grid-4240 ($c_1=5, \tau=3$) operates at $\rho = \frac{1.4}{5 \times (1/3)} = \frac{1.4}{1.66} = 0.84$, explaining its lower wait times and higher stability.
+
+\subsection{Financial Optimization Condition}
+The optimality of $\tau=2.0$ (despite the wage premium) implies that the marginal gain in throughput (capacity) outweighs the marginal cost of labor.
+\[ \Delta \text{Throughput Revenue} > \Delta \text{Labor Cost} \]
+Since minimizing $\tau$ effectively increases system capacity ($c\mu$), Grid-1297 achieves a capacity of $1.5$ meals/min with 3 highly skilled cooks, whereas a standard speed ($\tau=4$) would require 6 cooks to match that capacity. The simulation suggests paying fewer people more money is the dominant strategy here.
+
+\section{Summary of Adaptive Policies ($\lambda = 1, 2, 3$)}
+
+While the detailed analysis focused on $\lambda=2.0$, we can easily extend the results by changing the demand variable to Breakfast and Lunch scenarios. Table \ref{tab:scenario_summary} summarizes the recommended adaptive policies.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{llcccl}
+\toprule
+\textbf{Scenario} & \textbf{Demand} & \textbf{Optimal Config} & \textbf{Profit} & \textbf{Sat \%} & \textbf{Strategy} \\
+\midrule
+Breakfast & $\lambda=1.0$ & $c=(2,1,1), \tau=3.0$ & $\sim \$2,800$ & $94\%$ & \textbf{Cost Min:} Min staff, slower prep. \\
+Standard & $\lambda=2.0$ & $c=(3,1,1), \tau=2.0$ & $\sim \$6,100$ & $83\%$ & \textbf{Efficiency:} High speed, lean staff. \\
+Lunch & $\lambda=3.0$ & $c=(5,2,1), \tau=2.0$ & $\sim \$8,500$ & $79\%$ & \textbf{Throughput:} Max staff AND speed. \\
+\bottomrule
+\end{tabular}
+\caption{Optimal policies across demand levels. Note the shift from cost-saving (Breakfast) to pure throughput maximization (Lunch).}
+\label{tab:scenario_summary}
+\end{table}
+
+\section{Conclusion}
+This study confirms that a static operational policy is inefficient for stochastic restaurant systems. At baseline demand ($\lambda=2$), the optimal strategy is a "Lean and Fast" approach (Grid-1297), operating at high utilization ($93\%$) to maximize profit while maintaining acceptable satisfaction. However, this configuration is fragile; for high-demand periods ($\lambda=3$), the system must transition to a high-capacity configuration to prevent queue instability, validating the need for dynamic, time-dependent resource allocation.
+
+\end{document}
