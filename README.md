@@ -164,11 +164,11 @@ The full academic report with detailed analysis, mathematical derivations, and c
 
 ## Key Features
 
-- ✅ **Discrete Event Simulation**: Event-driven simulation of customer arrivals and service completions
-- ✅ **Grid Search Optimization**: Exhaustive search over 6,480 parameter combinations
-- ✅ **Statistical Analysis**: 95% confidence intervals from multiple simulation runs (50 runs per configuration)
-- ✅ **Queueing Theory Validation**: Theoretical vs. simulated wait time comparisons using Erlang C formula
-- ✅ **Comprehensive Visualizations**: 10+ charts including utility scores, satisfaction rates, profit analysis, and Pareto frontiers
+- **Discrete Event Simulation**: Event-driven simulation of customer arrivals and service completions
+- **Grid Search Optimization**: Exhaustive search over 6,480 parameter combinations
+- **Statistical Analysis**: 95% confidence intervals from multiple simulation runs (50 runs per configuration)
+- **Queueing Theory Validation**: Theoretical vs. simulated wait time comparisons using Erlang C formula
+- **Comprehensive Visualizations**: 10+ charts including utility scores, satisfaction rates, profit analysis, and Pareto frontiers
 
 ## Authors
 
